@@ -1,0 +1,175 @@
+import React, { useState, useEffect } from 'react';
+import { Plus, Check } from 'lucide-react';
+
+export default function GroceryList() {
+  const [items, setItems] = useState({
+    marketBasket: [],
+    patelBrothers: [],
+    costco: [],
+    bjs: []
+  });
+  const [input, setInput] = useState('');
+  const [selectedStore, setSelectedStore] = useState('marketBasket');
+
+  // Load data from persistent storage
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const result = await window.storage.get('grocery-list', true);
+        if (result) {
+          const parsed = JSON.parse(result.value);
+          setItems({
+            marketBasket: parsed.marketBasket || [],
+            patelBrothers: parsed.patelBrothers || [],
+            costco: parsed.costco || [],
+            bjs: parsed.bjs || []
+          });
+        }
+      } catch (error) {
+        console.log('Loading data...');
+      }
+    };
+    loadData();
+  }, []);
+
+  // Save data to persistent storage whenever items change
+  useEffect(() => {
+    const saveData = async () => {
+      try {
+        await window.storage.set('grocery-list', JSON.stringify(items), true);
+      } catch (error) {
+        console.error('Error saving data:', error);
+      }
+    };
+    saveData();
+  }, [items]);
+
+  const addItem = () => {
+    if (input.trim()) {
+      setItems(prev => ({
+        ...prev,
+        [selectedStore]: [...prev[selectedStore], { id: Date.now(), text: input, checked: false }]
+      }));
+      setInput('');
+    }
+  };
+
+  const toggleItem = (store, id) => {
+    setItems(prev => ({
+      ...prev,
+      [store]: prev[store].map(item => 
+        item.id === id ? { ...item, checked: !item.checked } : item
+      )
+    }));
+  };
+
+  const handleKeyPress = (e) => {
+    if (e.key === 'Enter') {
+      addItem();
+    }
+  };
+
+  const stores = [
+    { key: 'marketBasket', label: 'Market Basket' },
+    { key: 'patelBrothers', label: 'Patel Brothers' },
+    { key: 'costco', label: 'Costco' },
+    { key: 'bjs', label: "BJ's" }
+  ];
+
+  const storeColors = {
+    marketBasket: 'from-green-50 to-green-100',
+    patelBrothers: 'from-orange-50 to-orange-100',
+    costco: 'from-red-50 to-red-100',
+    bjs: 'from-blue-50 to-blue-100'
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 p-8">
+      <div className="max-w-6xl mx-auto">
+        <h1 className="text-4xl font-bold text-white mb-2">Shared Grocery List</h1>
+        <p className="text-slate-300 mb-8">Add items to organize your shopping across stores</p>
+
+        {/* Input Section */}
+        <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
+          <div className="flex gap-3 mb-4">
+            {stores.map(store => (
+              <button
+                key={store.key}
+                onClick={() => setSelectedStore(store.key)}
+                className={`px-4 py-2 rounded-lg font-medium transition-all ${
+                  selectedStore === store.key
+                    ? 'bg-slate-900 text-white shadow-lg'
+                    : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                }`}
+              >
+                {store.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyPress={handleKeyPress}
+              placeholder="Add an item..."
+              className="flex-1 px-4 py-3 border-2 border-slate-300 rounded-lg focus:border-slate-900 focus:outline-none"
+            />
+            <button
+              onClick={addItem}
+              className="bg-slate-900 text-white px-6 py-3 rounded-lg hover:bg-slate-800 transition-colors flex items-center gap-2 font-medium"
+            >
+              <Plus size={20} />
+              Add
+            </button>
+          </div>
+        </div>
+
+        {/* Store Sections */}
+        <div className="grid md:grid-cols-4 gap-6">
+          {stores.map(store => (
+            <div
+              key={store.key}
+              className={`bg-gradient-to-br ${storeColors[store.key]} rounded-lg shadow-lg p-6 min-h-96`}
+            >
+              <h2 className="text-2xl font-bold text-slate-900 mb-4">{store.label}</h2>
+              <div className="space-y-2">
+                {items[store.key].length === 0 ? (
+                  <p className="text-slate-500 italic">No items yet</p>
+                ) : (
+                  items[store.key].map(item => (
+                    <div
+                      key={item.id}
+                      className="flex items-center gap-3 bg-white rounded-lg p-3 shadow hover:shadow-md transition-shadow"
+                    >
+                      <button
+                        onClick={() => toggleItem(store.key, item.id)}
+                        className={`flex-shrink-0 w-6 h-6 rounded border-2 flex items-center justify-center transition-colors ${
+                          item.checked
+                            ? 'bg-green-500 border-green-500'
+                            : 'border-slate-300 hover:border-green-500'
+                        }`}
+                      >
+                        {item.checked && <Check size={16} className="text-white" />}
+                      </button>
+                      <span
+                        className={`flex-1 ${
+                          item.checked ? 'line-through text-slate-400' : 'text-slate-800'
+                        }`}
+                      >
+                        {item.text}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="mt-4 text-sm font-medium text-slate-600">
+                {items[store.key].length} {items[store.key].length === 1 ? 'item' : 'items'}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
